@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>World Set AI — Parenting & Co-Parenting, Together</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      colors: {
+        ink:"#1B2A3A", cream:"#F8F5EF",
+        brand:{50:"#EFF5FB",100:"#D9E6F4",200:"#B3CDE8",300:"#86AFD6",400:"#5189C4",500:"#2F6FB0",600:"#255A92",700:"#1E486F"},
+        sand:{50:"#FAF8F3",100:"#F2EDE2",200:"#E6DCC8"},
+        amber:{DEFAULT:"#E8A53D"}
+      },
+      fontFamily:{ display:["Fraunces","Georgia","serif"], sans:["Inter","system-ui","sans-serif"] },
+      borderRadius:{ xl2:"1.25rem" },
+      boxShadow:{ soft:"0 1px 2px rgba(27,42,58,.05), 0 12px 30px -14px rgba(27,42,58,.18)" }
+    }}
+  }
+</script>
+<style>
+  :root{--brand:#2F6FB0;--brand-600:#255A92;--brand-700:#1E486F;--brand-50:#EFF5FB;--brand-100:#D9E6F4;--brand-200:#B3CDE8;--ink:#1B2A3A;--cream:#F8F5EF;--amber:#E8A53D}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--cream);color:var(--ink)}
+  .font-display{font-family:Fraunces,Georgia,serif}
+  .timeline{border-left:2px solid #E6DCC8;padding-left:20px}
+  .dot{position:absolute;left:-26px;top:6px;height:12px;width:12px;border-radius:9999px;background:var(--brand);box-shadow:0 0 0 4px var(--cream)}
+  input,textarea,select{font-family:inherit}
+  .inp{width:100%;border:1px solid #E6DCC8;background:#FAF8F3;border-radius:.6rem;padding:.6rem .85rem;font-size:.875rem;color:var(--ink)}
+  .inp:focus{outline:none;border-color:var(--brand-200);background:#fff;box-shadow:0 0 0 3px var(--brand-100)}
+  .lbl{display:block;font-size:.8rem;font-weight:500;color:rgba(27,42,58,.8);margin-bottom:.35rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.6rem;padding:.6rem 1rem;font-size:.875rem;font-weight:600;cursor:pointer;transition:.15s;border:none}
+  .btn-p{background:var(--brand);color:#fff}.btn-p:hover{background:var(--brand-600)}
+  .btn-o{background:#fff;color:var(--brand-600);border:1px solid var(--brand)}.btn-o:hover{background:var(--brand-50)}
+  .btn-g{background:transparent;color:rgba(27,42,58,.7)}.btn-g:hover{background:#F2EDE2}
+  .card{border:1px solid #E6DCC8;background:#fff;border-radius:1.25rem;box-shadow:0 1px 2px rgba(27,42,58,.05),0 12px 30px -14px rgba(27,42,58,.18)}
+  .navlink{display:flex;align-items:center;gap:.75rem;border-radius:.6rem;padding:.65rem .75rem;font-size:.875rem;font-weight:500;color:rgba(27,42,58,.7);cursor:pointer}
+  .navlink:hover{background:#F2EDE2}
+  .navlink.active{background:var(--brand);color:#fff}
+  .badge{display:inline-flex;align-items:center;border-radius:9999px;padding:.1rem .6rem;font-size:.72rem;font-weight:500}
+  .ic{display:grid;place-items:center;height:46px;width:46px;border-radius:.85rem;background:var(--brand-50);color:var(--brand-600);font-size:1.1rem;flex-shrink:0}
+  .eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--brand-600)}
+  .hero-wrap{background:linear-gradient(180deg,#EAF2FB 0%, #F8F5EF 70%)}
+  .soft-blob{position:absolute;border-radius:9999px;filter:blur(50px);opacity:.5}
+  a{color:inherit}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ============================================================
+   World Set AI — single-file demo (homely blue), no backend.
+   Landing mirrors the pitch deck top to bottom.
+============================================================ */
+function isoFromNow(n){const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+function fmt(iso){const d=new Date(iso+"T00:00:00");return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});}
+function daysUntil(iso){const t=new Date();t.setHours(0,0,0,0);const x=new Date(iso+"T00:00:00");return Math.round((x-t)/86400000);}
+function rel(iso){const d=daysUntil(iso);if(d===0)return"Today";if(d===1)return"Tomorrow";if(d>1)return"In "+d+" days";if(d===-1)return"Yesterday";return Math.abs(d)+" days ago";}
+function esc(s){return(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function badge(text,color){color=color||"#2F6FB0";return '<span class="badge" style="background:'+color+'1A;color:'+color+'">'+esc(text)+'</span>';}
+
+const state = {
+  authed:false, view:"landing", menuOpen:false, email:"",
+  recordsTab:"school", marketCat:"All", marketQuery:"", vaultQuery:"",
+  assistantInput:"My ex keeps changing the pickup time and I'm tired of this. You never respect my schedule.",
+  assistantOutput:"",
+  children:[
+    {id:"c1",name:"Jayden",age:9,color:"#2F6FB0"},
+    {id:"c2",name:"Aaliyah",age:6,color:"#E8A53D"}
+  ],
+  custody:[
+    {id:"cu1",child:"Jayden",exchange_date:isoFromNow(2),time:"6:00 PM",location:"School parking lot",responsible_parent:"Parent A",notes:"Friday handoff. Jayden has soccer cleats in his bag."},
+    {id:"cu2",child:"Aaliyah",exchange_date:isoFromNow(5),time:"5:30 PM",location:"Community library",responsible_parent:"Parent B",notes:"Bring her inhaler."},
+    {id:"cu3",child:"Jayden",exchange_date:isoFromNow(9),time:"12:00 PM",location:"Parent B's home",responsible_parent:"Parent B",notes:"Weekend with Parent B."}
+  ],
+  evidence:[
+    {id:"ev1",child:"Jayden",date:isoFromNow(-3),category:"Communication",notes:"Screenshot of last-minute pickup time change request.",file_name:"pickup-change-text.png"},
+    {id:"ev2",child:"Aaliyah",date:isoFromNow(-10),category:"Receipt",notes:"Receipt for shared school supplies — reimbursement pending.",file_name:"school-supplies-receipt.pdf"},
+    {id:"ev3",child:"Jayden",date:isoFromNow(-21),category:"Attendance",notes:"Logged that exchange happened on time at the agreed location.",file_name:"exchange-log-march.png"}
+  ],
+  school:[
+    {id:"s1",child:"Jayden",title:"Parent-teacher conference",date:isoFromNow(4),time:"4:30 PM",notes:"Discuss grades and behavior."},
+    {id:"s2",child:"Aaliyah",title:"Kindergarten spring showcase",date:isoFromNow(12),time:"10:00 AM",notes:"She is singing in the second group."}
+  ],
+  medical:[
+    {id:"m1",child:"Aaliyah",title:"Dentist cleaning",date:isoFromNow(7),provider:"Bright Smile Dental",notes:"Bring insurance card."},
+    {id:"m2",child:"Jayden",title:"Annual checkup",date:isoFromNow(16),provider:"Lakeside Pediatrics",notes:"Update immunization records."}
+  ],
+  providers:[
+    {id:"p1",name:"Bright Minds Tutoring",category:"Tutor",location:"2.1 mi away",rating:4.9,price:"$35/hr",contact:"hello@brightminds.example"},
+    {id:"p2",name:"Dragon Path Karate",category:"Karate",location:"3.4 mi away",rating:4.7,price:"$90/mo",contact:"info@dragonpath.example"},
+    {id:"p3",name:"Sunny Days Babysitting",category:"Babysitter",location:"1.2 mi away",rating:4.8,price:"$22/hr",contact:"care@sunnydays.example"},
+    {id:"p4",name:"Adventure Kids Summer Camp",category:"Camp",location:"5.0 mi away",rating:4.6,price:"$240/wk",contact:"camp@adventurekids.example"},
+    {id:"p5",name:"Northside After-School Club",category:"After-school",location:"0.8 mi away",rating:4.5,price:"$160/mo",contact:"club@northside.example"}
+  ],
+  rewrites:[
+    {input:"My ex keeps changing the pickup time and I'm tired of this. You never respect my schedule.",
+     output:"Hi, I'd like us to keep the agreed pickup time so both households can plan properly. If a change is needed, please let me know in advance so we can confirm together."},
+    {input:"You forgot Aaliyah's inhaler AGAIN. This is unacceptable and dangerous.",
+     output:"I noticed Aaliyah's inhaler wasn't sent with her. It's important for her health, so can we make sure it travels with her at each exchange? Happy to set up a small checklist if that helps."},
+    {input:"I'm not paying for half of that. You spend money without asking me first.",
+     output:"Before we split this expense, could we agree on shared costs in advance? Going forward, I'd appreciate a quick heads-up so we can plan the budget together."}
+  ],
+  tip:"Keep exchanges low-conflict: confirm tomorrow's handoff time in writing today, and stick to logistics only."
+};
+
+function childColor(name){const c=state.children.find(c=>c.name===name);return c?c.color:"#2F6FB0";}
+function calmRewrite(text){
+  const hit=state.rewrites.find(r=>r.input.trim().toLowerCase()===text.trim().toLowerCase());
+  if(hit)return hit.output;
+  return "Hi, I wanted to reach out about a scheduling matter. I'd like us to find an approach that works for both households and keeps things steady for the kids. Could we confirm the details together so we're on the same page? Thank you.";
+}
+
+const NAV=[
+  {id:"dashboard",label:"Dashboard",icon:"▣"},
+  {id:"assistant",label:"AI Assistant",icon:"✦"},
+  {id:"calendar",label:"Custody Calendar",icon:"◷"},
+  {id:"vault",label:"Evidence Vault",icon:"⛨"},
+  {id:"records",label:"School & Medical",icon:"✚"},
+  {id:"marketplace",label:"Marketplace",icon:"◎"},
+  {id:"settings",label:"Settings",icon:"⚙"}
+];
+
+function go(v){state.view=v;state.menuOpen=false;window.scrollTo(0,0);render();}
+function login(email){state.email=email||"demo@worldset.ai";state.authed=true;state.view="dashboard";window.scrollTo(0,0);render();}
+function logout(){state.authed=false;state.view="landing";window.scrollTo(0,0);render();}
+function brand(light){const t=light?"#fff":"var(--ink)";return `<div class="flex items-center gap-2">
+  <span class="grid place-items-center font-display font-bold text-white" style="height:36px;width:36px;border-radius:.6rem;background:var(--brand)">W</span>
+  <span class="font-display text-xl font-semibold" style="color:${t}">World Set <span style="color:var(--brand)">AI</span></span></div>`;}
+
+/* ============================================================
+   LANDING — mirrors the deck, section by section
+============================================================ */
+function section(inner,bg){return `<section style="${bg?('background:'+bg):''}"><div class="mx-auto max-w-6xl px-6 py-16 md:py-20">${inner}</div></section>`;}
+
+function landing(){
+  const core=[
+    ["✦","AI Parenting Assistant","A built-in assistant that answers parenting questions, drafts calm messages, and helps you stay organized day to day."],
+    ["◷","Shared Parenting Calendar","One calendar both households can see — events, activities, and reminders, always in sync."],
+    ["⇄","Custody Scheduling","Set custody patterns and exchanges so everyone knows who has the kids, when, and where."],
+    ["◎","Childcare Booking","Find and book trusted sitters, tutors, and programs without leaving the app."],
+    ["✚","School & Medical Tracking","Keep conferences, checkups, and appointments in one place, with reminders that surface automatically."],
+    ["✎","AI Message Rewriting","Turn heated messages into clear, neutral language before you send — protecting the co-parenting relationship."],
+    ["⛨","Evidence Vault","Securely store documents, receipts, and screenshots in a dated, searchable timeline."]
+  ];
+  const assistant=[
+    ["Rewrite emotional messages professionally","Paste a tense message and get a calm, respectful version that keeps things focused on the kids."],
+    ["Organize timelines","The assistant sorts your documents and events into a clear chronological record."],
+    ["Track appointments","School, medical, and activity dates are captured and surfaced before they sneak up on you."],
+    ["Suggest parenting resources","Get pointers to helpful classes, services, and tools matched to your situation."],
+    ["Generate reminders","Automatic nudges for exchanges, appointments, and anything you can't afford to forget."]
+  ];
+  const dash=[
+    ["Parenting schedule","Today's plan at a glance for every child."],
+    ["Exchange reminders","Who, when, and where for the next handoff."],
+    ["School updates","Upcoming events and anything needing a response."],
+    ["Medical appointments","Next visits, providers, and what to bring."],
+    ["AI recommendations","A daily, practical tip to keep things low-conflict."]
+  ];
+  const market=["Babysitters","Tutors","Camps","Karate classes","After-school programs","Trusted childcare providers"];
+  const future=[
+    ["Parenting classes","On-demand courses to build skills and confidence."],
+    ["Therapy referrals","Connections to family and child therapists."],
+    ["Supervised visitation booking","Schedule and document supervised time safely."],
+    ["Educational resources","A growing library for parents and kids."],
+    ["Family marketplace ecosystem","A trusted network of family-focused services in one place."]
+  ];
+  const stack=[
+    ["Frontend","React Native"],
+    ["Backend","Firebase / Supabase"],
+    ["AI Layer","OpenAI APIs"],
+    ["Cloud Storage","AWS"],
+    ["Notifications","Firebase & Twilio"]
+  ];
+
+  return `
+  <div class="min-h-screen">
+    <!-- sticky nav -->
+    <header class="sticky top-0 z-20" style="backdrop-filter:blur(8px);background:rgba(248,245,239,.85);border-bottom:1px solid #E6DCC8">
+      <div class="mx-auto max-w-6xl flex items-center justify-between px-6 py-4">
+        ${brand()}
+        <div class="flex gap-2">
+          <button class="btn btn-g" onclick="go('login')">Log in</button>
+          <button class="btn btn-p" onclick="login('demo@worldset.ai')">Enter the app</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- HERO (deck p.1) -->
+    <div class="hero-wrap" style="position:relative;overflow:hidden">
+      <div class="soft-blob" style="height:280px;width:280px;background:#B3CDE8;top:-60px;right:-40px"></div>
+      <div class="soft-blob" style="height:240px;width:240px;background:#F6E1B8;bottom:-80px;left:-40px"></div>
+      <div class="mx-auto max-w-6xl px-6 py-20 md:py-28" style="position:relative">
+        <div class="max-w-3xl">
+          <span class="badge" style="background:#D9E6F4;color:#1E486F">For modern families & co-parents</span>
+          <h1 class="font-display mt-5 text-4xl md:text-6xl font-semibold leading-tight">World Set <span style="color:var(--brand)">AI</span></h1>
+          <p class="mt-4 max-w-2xl text-xl md:text-2xl" style="color:rgba(27,42,58,.78)">The AI-powered parenting and co-parenting assistant designed to simplify modern family life.</p>
+          <div class="mt-8 flex flex-wrap gap-3">
+            <button class="btn btn-p" style="padding:.9rem 1.6rem;font-size:1rem" onclick="login('demo@worldset.ai')">Explore the live demo</button>
+            <button class="btn btn-o" style="padding:.9rem 1.6rem;font-size:1rem" onclick="document.getElementById('vision').scrollIntoView({behavior:'smooth'})">See how it works ↓</button>
+          </div>
+          <p class="mt-3 text-xs" style="color:rgba(27,42,58,.45)">A calm home base for schedules, communication, and everything your kids need.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PLATFORM VISION (deck p.2) -->
+    ${section(`
+      <div id="vision" class="max-w-3xl">
+        <p class="eyebrow">Platform Vision</p>
+        <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">One warm, organized home for family life</h2>
+        <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">World Set AI brings scheduling, parenting support, communication, childcare booking, school tracking, and AI assistance together into a single, friendly ecosystem — so you spend less time juggling apps and more time with your kids.</p>
+      </div>`)}
+
+    <!-- PROBLEM (deck p.3) -->
+    ${section(`
+      <div class="grid gap-8 md:grid-cols-2 md:items-center">
+        <div>
+          <p class="eyebrow">The Problem</p>
+          <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">Family life is scattered across too many apps</h2>
+          <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">Today, parents and co-parents bounce between disconnected tools for calendars, childcare, communication, legal documentation, and day-to-day organization. Things slip through the cracks, and small mix-ups turn into big stress.</p>
+        </div>
+        <div class="card p-6">
+          ${["Calendars in one app, messages in another","Receipts and documents lost in photo rolls","No shared record when disputes come up","Reminders that never quite reach both parents"].map(x=>`<div class="flex items-start gap-3 py-2"><span style="color:#C0473B;font-weight:700">✕</span><p class="text-sm" style="color:rgba(27,42,58,.75)">${x}</p></div>`).join("")}
+        </div>
+      </div>`,"#fff")}
+
+    <!-- SOLUTION (deck p.4) -->
+    ${section(`
+      <div class="grid gap-8 md:grid-cols-2 md:items-center">
+        <div class="card p-6 order-2 md:order-1">
+          ${["One shared calendar both homes can trust","Calm, AI-assisted communication","A searchable vault for every document","Reminders that reach everyone, automatically"].map(x=>`<div class="flex items-start gap-3 py-2"><span style="color:var(--brand);font-weight:700">✓</span><p class="text-sm" style="color:rgba(27,42,58,.75)">${x}</p></div>`).join("")}
+        </div>
+        <div class="order-1 md:order-2">
+          <p class="eyebrow">The Solution</p>
+          <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">One centralized, AI-powered platform</h2>
+          <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">World Set AI creates a single home for parenting coordination, family management, and child-focused organization — calm, clear, and built around what families actually need.</p>
+        </div>
+      </div>`)}
+
+    <!-- CORE FEATURES (deck p.5) -->
+    ${section(`
+      <div class="max-w-2xl">
+        <p class="eyebrow">Core Features</p>
+        <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">Everything a family needs, in one place</h2>
+      </div>
+      <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        ${core.map(f=>`<div class="card p-6"><div class="ic">${f[0]}</div>
+          <h3 class="font-display mt-4 text-lg font-semibold">${f[1]}</h3>
+          <p class="mt-2 text-sm leading-relaxed" style="color:rgba(27,42,58,.65)">${f[2]}</p></div>`).join("")}
+      </div>`,"#fff")}
+
+    <!-- ASSISTANT (deck p.6) -->
+    ${section(`
+      <div class="max-w-2xl">
+        <p class="eyebrow">World Set AI Assistant</p>
+        <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">A helper that takes the heat out of co-parenting</h2>
+        <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">The assistant works quietly in the background and steps in exactly when you need it.</p>
+      </div>
+      <div class="mt-10 grid gap-4 md:grid-cols-2">
+        ${assistant.map((a,i)=>`<div class="card p-5 flex items-start gap-4"><span class="ic" style="font-family:Fraunces,serif;font-weight:600">${i+1}</span>
+          <div><h3 class="font-semibold">${a[0]}</h3><p class="mt-1 text-sm" style="color:rgba(27,42,58,.65)">${a[1]}</p></div></div>`).join("")}
+      </div>`)}
+
+    <!-- SMART DASHBOARD (deck p.7) -->
+    ${section(`
+      <div class="grid gap-10 lg:grid-cols-2 lg:items-center">
+        <div>
+          <p class="eyebrow">Smart Dashboard</p>
+          <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">Your whole day, the moment you open the app</h2>
+          <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">A single daily overview keeps both parents on the same page — no digging required.</p>
+          <div class="mt-6 space-y-3">
+            ${dash.map(d=>`<div class="flex items-start gap-3"><span style="color:var(--brand);font-weight:700;margin-top:2px">•</span><p style="color:rgba(27,42,58,.78)"><span class="font-semibold">${d[0]}</span> — <span style="color:rgba(27,42,58,.6)">${d[1]}</span></p></div>`).join("")}
+          </div>
+        </div>
+        <div class="card p-5">
+          <div class="card p-4 mb-4" style="background:#EFF5FB;border-color:#B3CDE8">
+            <p class="eyebrow">AI recommendation of the day</p>
+            <p class="mt-1 text-sm" style="color:rgba(27,42,58,.8)">${esc(state.tip)}</p>
+          </div>
+          <p class="text-xs font-semibold uppercase tracking-wide" style="color:rgba(27,42,58,.4)">Next custody exchange</p>
+          <p class="font-display text-xl font-semibold mt-1">Jayden · 6:00 PM</p>
+          <p class="text-sm" style="color:rgba(27,42,58,.6)">School parking lot → Parent A</p>
+          <button class="btn btn-o w-full mt-4" onclick="login('demo@worldset.ai')">Open the real dashboard →</button>
+        </div>
+      </div>`,"#fff")}
+
+    <!-- EVIDENCE VAULT (deck p.8) -->
+    ${section(`
+      <div class="grid gap-10 lg:grid-cols-2 lg:items-center">
+        <div class="card p-6">
+          <ol class="timeline space-y-4" style="position:relative">
+            ${[["Communication","Screenshot of pickup time change"],["Receipt","Shared school supplies — pending"],["Attendance","On-time exchange logged"]].map(e=>`<li style="position:relative"><span class="dot"></span><div class="card p-4"><p class="text-sm font-medium">${e[0]}</p><p class="text-sm" style="color:rgba(27,42,58,.6)">${e[1]}</p></div></li>`).join("")}
+          </ol>
+        </div>
+        <div>
+          <p class="eyebrow">Evidence &amp; Timeline Vault</p>
+          <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">A calm, organized record you can rely on</h2>
+          <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">Upload screenshots, attendance records, receipts, and documents. World Set AI automatically organizes them into a clear, searchable timeline — so the full picture is always at your fingertips.</p>
+        </div>
+      </div>`)}
+
+    <!-- MARKETPLACE (deck p.9) -->
+    ${section(`
+      <div class="max-w-2xl">
+        <p class="eyebrow">Marketplace</p>
+        <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">Trusted help, just around the corner</h2>
+        <p class="mt-4 text-lg" style="color:rgba(27,42,58,.7)">Find the people and programs that make family life easier — all vetted, all in one place.</p>
+      </div>
+      <div class="mt-8 flex flex-wrap gap-3">
+        ${market.map(m=>`<span class="card" style="padding:.7rem 1.1rem;font-weight:600;font-size:.9rem">${m}</span>`).join("")}
+      </div>`,"#fff")}
+
+    <!-- FUTURE EXPANSION (deck p.10) -->
+    ${section(`
+      <div class="max-w-2xl">
+        <p class="eyebrow">Future Expansion</p>
+        <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">Where World Set AI is headed</h2>
+      </div>
+      <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        ${future.map(f=>`<div class="card p-6"><h3 class="font-display text-lg font-semibold">${f[0]}</h3><p class="mt-2 text-sm" style="color:rgba(27,42,58,.65)">${f[1]}</p></div>`).join("")}
+      </div>`)}
+
+    <!-- TECH STACK (deck p.11) -->
+    ${section(`
+      <div class="max-w-2xl">
+        <p class="eyebrow">Technology Stack</p>
+        <h2 class="font-display mt-2 text-3xl md:text-4xl font-semibold">Built on a modern, scalable foundation</h2>
+      </div>
+      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        ${stack.map(s=>`<div class="card p-5 text-center"><p class="eyebrow">${s[0]}</p><p class="font-display text-lg font-semibold mt-2">${s[1]}</p></div>`).join("")}
+      </div>`,"#fff")}
+
+    <!-- CLOSING VISION (deck p.12) -->
+    <section style="background:var(--brand)">
+      <div class="mx-auto max-w-4xl px-6 py-20 text-center text-white">
+        <p class="eyebrow" style="color:#D9E6F4">Closing Vision</p>
+        <h2 class="font-display mt-3 text-3xl md:text-5xl font-semibold leading-tight">The leading AI-powered parenting and co-parenting ecosystem for modern families.</h2>
+        <p class="mt-5 text-lg" style="color:#EAF2FB">Less conflict. More clarity. A calmer home for everyone.</p>
+        <button class="btn mt-8" style="background:#fff;color:var(--brand-600);padding:.9rem 1.8rem;font-size:1rem" onclick="login('demo@worldset.ai')">Enter the World Set AI demo</button>
+      </div>
+    </section>
+
+    <footer class="py-8 text-center text-xs" style="color:rgba(27,42,58,.45);border-top:1px solid #E6DCC8">© ${new Date().getFullYear()} World Set AI — interactive demo build.</footer>
+  </div>`;
+}
+
+/* ============================================================
+   AUTH
+============================================================ */
+function authScreen(){
+  return `
+  <div class="min-h-screen grid place-items-center px-6 hero-wrap">
+    <div class="w-full max-w-sm">
+      <div class="mb-8 flex justify-center">${brand()}</div>
+      <div class="card p-8">
+        <h1 class="font-display text-2xl font-semibold">Welcome home</h1>
+        <p class="mt-1 mb-6 text-sm" style="color:rgba(27,42,58,.6)">Log in to your family account.</p>
+        <label class="lbl">Email</label><input id="email" class="inp mb-4" type="email" value="demo@worldset.ai" />
+        <label class="lbl">Password</label><input id="pwd" class="inp mb-5" type="password" value="demo1234" />
+        <button class="btn btn-p w-full" onclick="login(document.getElementById('email').value)">Log in</button>
+        <p class="mt-4 text-center text-xs" style="color:rgba(27,42,58,.4)">Demo mode — any email and password work.</p>
+      </div>
+      <p class="mt-6 text-center text-sm"><button class="font-semibold" style="color:var(--brand-600)" onclick="go('landing')">← Back to home</button></p>
+    </div>
+  </div>`;
+}
+
+/* ============================================================
+   APP SHELL + PAGES
+============================================================ */
+function shell(content){
+  const links=NAV.map(n=>`<div class="navlink ${state.view===n.id?'active':''}" onclick="go('${n.id}')"><span style="width:20px;text-align:center;opacity:.85">${n.icon}</span>${n.label}</div>`).join("");
+  return `
+  <div class="min-h-screen md:flex">
+    <div class="md:hidden flex items-center justify-between px-4 py-3" style="background:#fff;border-bottom:1px solid #E6DCC8">
+      ${brand()}<button class="btn btn-g" onclick="state.menuOpen=!state.menuOpen;render()">☰</button>
+    </div>
+    ${state.menuOpen?`<div class="md:hidden p-4" style="background:#fff;border-bottom:1px solid #E6DCC8">${links}<div class="navlink" onclick="logout()">Sign out</div></div>`:""}
+    <aside class="hidden md:flex w-64 shrink-0 flex-col justify-between p-4" style="background:#fff;border-right:1px solid #E6DCC8">
+      <div><div class="px-2 pb-6 pt-2">${brand()}</div>${links}</div>
+      <div class="navlink" onclick="logout()">Sign out</div>
+    </aside>
+    <main class="flex-1 px-5 py-6 md:px-8 md:py-8"><div class="mx-auto max-w-5xl">${content}</div></main>
+  </div>`;
+}
+function pageHeader(t,s){return `<div class="mb-6"><h1 class="font-display text-2xl md:text-3xl font-semibold">${t}</h1>${s?`<p class="mt-1 text-sm" style="color:rgba(27,42,58,.6)">${s}</p>`:""}</div>`;}
+
+function pageDashboard(){
+  const up=[...state.custody].filter(e=>daysUntil(e.exchange_date)>=0).sort((a,b)=>a.exchange_date.localeCompare(b.exchange_date));
+  const next=up[0];
+  const list=(title,href,items,empty)=>`<div class="card p-5">
+    <div class="mb-3 flex items-center justify-between"><h2 class="font-display text-lg font-semibold">${title}</h2><button class="text-xs font-semibold" style="color:var(--brand-600)" onclick="go('${href}')">View all →</button></div>
+    ${items.length?`<ul class="space-y-3">${items.map(it=>`<li class="flex items-start justify-between gap-3 pb-3" style="border-bottom:1px solid #F2EDE2"><div class="min-w-0"><p class="truncate text-sm font-medium">${esc(it.primary)}</p><p class="truncate text-xs" style="color:rgba(27,42,58,.5)">${esc(it.secondary)}</p></div><span class="shrink-0 text-xs font-medium" style="color:var(--brand-600)">${rel(it.date)}</span></li>`).join("")}</ul>`:`<p class="text-sm" style="color:rgba(27,42,58,.4)">${empty}</p>`}
+  </div>`;
+  return pageHeader("Dashboard","Your family at a glance — "+state.children.map(c=>c.name).join(" & "))+`
+    <div class="card p-5 mb-6" style="background:#EFF5FB;border-color:#B3CDE8">
+      <div class="flex items-start gap-3"><span class="grid place-items-center text-white shrink-0" style="height:36px;width:36px;border-radius:.6rem;background:var(--brand)">✦</span>
+      <div><p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--brand-700)">AI recommendation of the day</p><p class="mt-1 text-sm" style="color:rgba(27,42,58,.8)">${esc(state.tip)}</p></div></div>
+    </div>
+    ${next?`<div class="card p-5 mb-6"><p class="text-xs font-semibold uppercase tracking-wide" style="color:rgba(27,42,58,.4)">Next custody exchange</p>
+      <div class="mt-2 flex flex-wrap items-center justify-between gap-3"><div><p class="font-display text-xl font-semibold">${esc(next.child)} · ${esc(next.time)}</p><p class="text-sm" style="color:rgba(27,42,58,.6)">${esc(next.location)} → ${esc(next.responsible_parent)}</p></div>${badge(rel(next.exchange_date)+" · "+fmt(next.exchange_date),"#E8A53D")}</div></div>`:""}
+    <div class="grid gap-6 md:grid-cols-2">
+      ${list("Custody schedule","calendar",up.slice(0,3).map(e=>({primary:e.child+" · "+e.time,secondary:e.location,date:e.exchange_date})),"No upcoming exchanges.")}
+      ${list("School events","records",state.school.slice(0,3).map(e=>({primary:e.title,secondary:e.child+" · "+e.time,date:e.date})),"No school events yet.")}
+      ${list("Medical appointments","records",state.medical.slice(0,3).map(e=>({primary:e.title,secondary:e.child+" · "+e.provider,date:e.date})),"No appointments yet.")}
+      ${list("Evidence reminders","vault",state.evidence.slice(0,3).map(e=>({primary:e.category,secondary:e.notes,date:e.date})),"Vault is empty.")}
+    </div>`;
+}
+
+function pageAssistant(){
+  return pageHeader("AI Message Assistant","Rewrite a heated message into something calm and constructive before you send it.")+`
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-2">Your message</h2>
+      <textarea id="ai-in" rows="6" class="inp" placeholder="Paste the message you want to send…">${esc(state.assistantInput)}</textarea>
+      <div class="mt-4"><button class="btn btn-p" onclick="doRewrite()">✦ Rewrite calmly</button></div></div>
+    <div class="card p-5" style="background:#EFF5FB">
+      <h2 class="font-display text-lg font-semibold mb-2">Suggested rewrite</h2>
+      ${state.assistantOutput?`<p class="text-sm leading-relaxed" style="color:rgba(27,42,58,.85);white-space:pre-wrap">${esc(state.assistantOutput)}</p><div class="mt-4"><button class="btn btn-o" onclick="copyOut()">Copy</button></div>`:`<p class="text-sm" style="color:rgba(27,42,58,.4)">Your calm, neutral version will appear here.</p>`}
+    </div>
+  </div>
+  <h2 class="font-display text-lg font-semibold mt-10 mb-3">Try an example</h2>
+  <div class="grid gap-4 md:grid-cols-3">
+    ${state.rewrites.map((r,i)=>`<button class="card p-4 text-left" onclick="loadExample(${i})" style="cursor:pointer">
+      <p class="text-xs font-semibold uppercase tracking-wide" style="color:rgba(27,42,58,.4)">Before</p>
+      <p class="mt-1 text-sm" style="color:rgba(27,42,58,.7);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(r.input)}</p>
+      <p class="mt-2 text-xs font-semibold" style="color:var(--brand-600)">Tap to load →</p></button>`).join("")}
+  </div>`;
+}
+function doRewrite(){const v=document.getElementById("ai-in").value;state.assistantInput=v;if(!v.trim()){alert("Type a message first.");return;}state.assistantOutput=calmRewrite(v);render();}
+function loadExample(i){state.assistantInput=state.rewrites[i].input;state.assistantOutput="";render();}
+function copyOut(){navigator.clipboard.writeText(state.assistantOutput);alert("Copied to clipboard.");}
+
+function pageCalendar(){
+  const sorted=[...state.custody].sort((a,b)=>a.exchange_date.localeCompare(b.exchange_date));
+  const opts=state.children.map(c=>`<option>${c.name}</option>`).join("");
+  return pageHeader("Custody Calendar","Schedule exchanges so both households see the same plan.")+`
+  <div class="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+    <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-4">Add an exchange</h2>
+      <label class="lbl">Child</label><select id="cu-child" class="inp mb-4">${opts}</select>
+      <div class="grid grid-cols-2 gap-3 mb-4"><div><label class="lbl">Date</label><input id="cu-date" type="date" class="inp"/></div><div><label class="lbl">Time</label><input id="cu-time" class="inp" value="6:00 PM"/></div></div>
+      <label class="lbl">Location</label><input id="cu-loc" class="inp mb-4" placeholder="School parking lot"/>
+      <label class="lbl">Responsible parent</label><select id="cu-par" class="inp mb-4"><option>Parent A</option><option>Parent B</option></select>
+      <label class="lbl">Notes (optional)</label><input id="cu-notes" class="inp mb-4" placeholder="Bring soccer cleats"/>
+      <button class="btn btn-p w-full" onclick="addCustody()">Add to calendar</button></div>
+    <div><h2 class="font-display text-lg font-semibold mb-4">Upcoming exchanges</h2>
+      <div class="space-y-3">${sorted.map(e=>`<div class="card p-4"><div class="flex items-start justify-between gap-3">
+        <div><div class="flex items-center gap-2">${badge(e.child,childColor(e.child))}<span class="text-sm font-semibold">${esc(e.time)}</span></div>
+        <p class="mt-1.5 text-sm" style="color:rgba(27,42,58,.7)">${esc(e.location)} → ${esc(e.responsible_parent)}</p>
+        ${e.notes?`<p class="mt-1 text-xs" style="color:rgba(27,42,58,.45)">${esc(e.notes)}</p>`:""}</div>
+        <div class="text-right"><p class="text-xs font-semibold" style="color:var(--brand-600)">${rel(e.exchange_date)}</p><p class="text-xs" style="color:rgba(27,42,58,.4)">${fmt(e.exchange_date)}</p></div>
+      </div></div>`).join("")}</div></div>
+  </div>`;
+}
+function addCustody(){const date=document.getElementById("cu-date").value,loc=document.getElementById("cu-loc").value;if(!date||!loc.trim()){alert("Add a date and a location.");return;}state.custody.push({id:"cu"+Date.now(),child:document.getElementById("cu-child").value,exchange_date:date,time:document.getElementById("cu-time").value||"TBD",location:loc,responsible_parent:document.getElementById("cu-par").value,notes:document.getElementById("cu-notes").value});render();}
+
+function pageVault(){
+  const q=state.vaultQuery.toLowerCase();
+  const items=[...state.evidence].filter(i=>!q||i.notes.toLowerCase().includes(q)||i.category.toLowerCase().includes(q)||i.child.toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));
+  const opts=state.children.map(c=>`<option>${c.name}</option>`).join("");
+  const cats=["Communication","Receipt","Attendance","Medical","School","Other"].map(c=>`<option>${c}</option>`).join("");
+  return pageHeader("Evidence Vault","Keep documents and screenshots organized in a dated, searchable timeline.")+`
+  <div class="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+    <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-4">Add evidence</h2>
+      <label class="lbl">Child</label><select id="ev-child" class="inp mb-4">${opts}</select>
+      <div class="grid grid-cols-2 gap-3 mb-4"><div><label class="lbl">Date</label><input id="ev-date" type="date" class="inp"/></div><div><label class="lbl">Category</label><select id="ev-cat" class="inp">${cats}</select></div></div>
+      <label class="lbl">Notes</label><textarea id="ev-notes" rows="3" class="inp mb-4" placeholder="Describe what this is and why it matters."></textarea>
+      <label class="lbl">File (screenshot, receipt, document)</label><input id="ev-file" type="file" class="mb-4 block w-full text-sm" style="color:rgba(27,42,58,.7)"/>
+      <button class="btn btn-p w-full" onclick="addEvidence()">Save to vault</button></div>
+    <div><div class="mb-4 flex items-center justify-between gap-3"><h2 class="font-display text-lg font-semibold">Timeline</h2>
+      <input class="inp" style="max-width:180px" placeholder="Search…" value="${esc(state.vaultQuery)}" oninput="state.vaultQuery=this.value;render();setTimeout(()=>{var s=document.querySelector('[placeholder=Search…]');if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length);}},0)"/></div>
+      ${items.length?`<ol class="timeline space-y-4" style="position:relative">${items.map(i=>`<li style="position:relative"><span class="dot"></span>
+        <div class="card p-4"><div class="flex items-center justify-between gap-2">${badge(i.child,childColor(i.child))}<span class="text-xs" style="color:rgba(27,42,58,.4)">${fmt(i.date)}</span></div>
+        <p class="mt-2 text-sm font-medium">${esc(i.category)}</p><p class="mt-0.5 text-sm" style="color:rgba(27,42,58,.65)">${esc(i.notes)}</p>
+        <div class="mt-3 flex items-center justify-between"><span class="truncate text-xs" style="color:rgba(27,42,58,.4)">📎 ${esc(i.file_name)}</span><span class="text-xs" style="color:rgba(27,42,58,.3)">Demo file</span></div></div></li>`).join("")}</ol>`:`<div class="rounded-xl2 p-8 text-center text-sm" style="border:1px dashed #E6DCC8;background:#FAF8F3;color:rgba(27,42,58,.5)">No matching evidence.</div>`}
+    </div>
+  </div>`;
+}
+function addEvidence(){const date=document.getElementById("ev-date").value,notes=document.getElementById("ev-notes").value;const f=document.getElementById("ev-file").files[0];if(!date||!notes.trim()){alert("Add a date and a short note.");return;}state.evidence.unshift({id:"ev"+Date.now(),child:document.getElementById("ev-child").value,date:date,category:document.getElementById("ev-cat").value,notes:notes,file_name:f?f.name:"note-only.txt"});render();}
+
+function pageRecords(){
+  const tab=state.recordsTab;
+  const opts=state.children.map(c=>`<option>${c.name}</option>`).join("");
+  const tabBtn=(id,label)=>`<button onclick="state.recordsTab='${id}';render()" style="border-radius:.45rem;padding:.35rem 1rem;font-size:.875rem;font-weight:${tab===id?600:500};${tab===id?'background:var(--brand);color:#fff':'color:rgba(27,42,58,.6)'}">${label}</button>`;
+  let body;
+  if(tab==="school"){
+    const sorted=[...state.school].sort((a,b)=>a.date.localeCompare(b.date));
+    body=`<div class="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-4">Add school event</h2>
+        <label class="lbl">Child</label><select id="r-child" class="inp mb-4">${opts}</select>
+        <label class="lbl">Event</label><input id="r-title" class="inp mb-4" placeholder="Parent-teacher conference"/>
+        <div class="grid grid-cols-2 gap-3 mb-4"><div><label class="lbl">Date</label><input id="r-date" type="date" class="inp"/></div><div><label class="lbl">Time</label><input id="r-time" class="inp" placeholder="4:30 PM"/></div></div>
+        <label class="lbl">Notes</label><input id="r-notes" class="inp mb-4" placeholder="Discuss grades and behavior"/>
+        <button class="btn btn-p w-full" onclick="addSchool()">Add event</button></div>
+      <div><h2 class="font-display text-lg font-semibold mb-4">Upcoming school events</h2><div class="space-y-3">${sorted.map(e=>recRow(e.child,e.title,e.time,e.notes,e.date)).join("")}</div></div></div>`;
+  } else {
+    const sorted=[...state.medical].sort((a,b)=>a.date.localeCompare(b.date));
+    body=`<div class="grid gap-6 lg:grid-cols-[1fr_1.2fr]">
+      <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-4">Add appointment</h2>
+        <label class="lbl">Child</label><select id="r-child" class="inp mb-4">${opts}</select>
+        <label class="lbl">Appointment</label><input id="r-title" class="inp mb-4" placeholder="Dentist cleaning"/>
+        <div class="grid grid-cols-2 gap-3 mb-4"><div><label class="lbl">Date</label><input id="r-date" type="date" class="inp"/></div><div><label class="lbl">Provider</label><input id="r-prov" class="inp" placeholder="Bright Smile Dental"/></div></div>
+        <label class="lbl">Notes</label><input id="r-notes" class="inp mb-4" placeholder="Bring insurance card"/>
+        <button class="btn btn-p w-full" onclick="addMedical()">Add appointment</button></div>
+      <div><h2 class="font-display text-lg font-semibold mb-4">Upcoming appointments</h2><div class="space-y-3">${sorted.map(e=>recRow(e.child,e.title,e.provider,e.notes,e.date)).join("")}</div></div></div>`;
+  }
+  return pageHeader("School & Medical","Track appointments and events so reminders surface on your dashboard.")+
+    `<div class="mb-6 inline-flex p-1" style="border:1px solid #E6DCC8;background:#fff;border-radius:.6rem">${tabBtn("school","School")}${tabBtn("medical","Medical")}</div>`+body;
+}
+function recRow(child,primary,secondary,notes,date){return `<div class="card p-4"><div class="flex items-start justify-between gap-3">
+  <div><div class="flex items-center gap-2">${badge(child,childColor(child))}<span class="text-sm font-semibold">${esc(primary)}</span></div>
+  <p class="mt-1 text-sm" style="color:rgba(27,42,58,.6)">${esc(secondary||"")}</p>${notes?`<p class="mt-1 text-xs" style="color:rgba(27,42,58,.45)">${esc(notes)}</p>`:""}</div>
+  <div class="text-right"><p class="text-xs font-semibold" style="color:var(--brand-600)">${rel(date)}</p><p class="text-xs" style="color:rgba(27,42,58,.4)">${fmt(date)}</p></div></div></div>`;}
+function addSchool(){const t=document.getElementById("r-title").value,d=document.getElementById("r-date").value;if(!t.trim()||!d){alert("Add a title and a date.");return;}state.school.push({id:"s"+Date.now(),child:document.getElementById("r-child").value,title:t,date:d,time:document.getElementById("r-time").value||"",notes:document.getElementById("r-notes").value});render();}
+function addMedical(){const t=document.getElementById("r-title").value,d=document.getElementById("r-date").value;if(!t.trim()||!d){alert("Add an appointment and a date.");return;}state.medical.push({id:"m"+Date.now(),child:document.getElementById("r-child").value,title:t,date:d,provider:document.getElementById("r-prov").value,notes:document.getElementById("r-notes").value});render();}
+
+function pageMarketplace(){
+  const cats=["All","Tutor","Karate","Babysitter","Camp","After-school"];
+  const q=state.marketQuery.toLowerCase();
+  const items=state.providers.filter(p=>(state.marketCat==="All"||p.category===state.marketCat)&&(!q||p.name.toLowerCase().includes(q)||p.category.toLowerCase().includes(q)));
+  return pageHeader("Marketplace","Find trusted tutors, sitters, camps, and classes near you.")+`
+  <div class="mb-5 space-y-3">
+    <input class="inp" placeholder='Try "tutor near me" or "karate classes"' value="${esc(state.marketQuery)}" oninput="state.marketQuery=this.value;render();setTimeout(()=>{var s=document.querySelector('[placeholder^=Try]');if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length);}},0)"/>
+    <div class="flex flex-wrap gap-2">${cats.map(c=>`<button onclick="state.marketCat='${c}';render()" style="border-radius:9999px;padding:.35rem .9rem;font-size:.72rem;font-weight:${state.marketCat===c?600:500};${state.marketCat===c?'background:var(--brand);color:#fff':'background:#fff;border:1px solid #E6DCC8;color:rgba(27,42,58,.6)'}">${c}</button>`).join("")}</div>
+  </div>
+  ${items.length?`<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">${items.map(p=>`<div class="card p-5 flex flex-col">
+    <div class="mb-2 flex items-start justify-between">${badge(p.category)}<span class="text-sm font-semibold" style="color:#E8A53D">★ ${p.rating}</span></div>
+    <h3 class="font-display text-lg font-semibold">${esc(p.name)}</h3>
+    <p class="mt-1 text-sm" style="color:rgba(27,42,58,.55)">${esc(p.location)}</p>
+    <p class="mt-2 text-sm font-semibold">${esc(p.price)}</p><div class="flex-1"></div>
+    <button class="btn btn-o w-full mt-4" onclick="alert('Demo: contacting ${esc(p.name)} at ${esc(p.contact)}')">Contact</button></div>`).join("")}</div>`:`<p class="text-sm" style="color:rgba(27,42,58,.4)">No providers match your search.</p>`}
+  <p class="mt-6 text-xs" style="color:rgba(27,42,58,.4)">Marketplace is a demo mockup. A live version would require provider vetting, background checks, and payments before launch.</p>`;
+}
+
+function pageSettings(){
+  return pageHeader("Settings","Your account and family details.")+`
+  <div class="grid gap-6 lg:grid-cols-2">
+    <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-4">Profile</h2>
+      <label class="lbl">Email</label><input class="inp mb-4" value="${esc(state.email)}" readonly/>
+      <label class="lbl">Your role</label><input class="inp mb-4" value="Parent A"/>
+      <button class="btn btn-o">Save changes</button></div>
+    <div class="card p-5"><h2 class="font-display text-lg font-semibold mb-4">Children</h2>
+      <div class="space-y-3">${state.children.map(c=>`<div class="flex items-center justify-between" style="border:1px solid #E6DCC8;border-radius:.6rem;padding:.65rem 1rem">
+        <div class="flex items-center gap-3"><span style="height:32px;width:32px;border-radius:9999px;background:${c.color}"></span>
+        <div><p class="text-sm font-semibold">${c.name}</p><p class="text-xs" style="color:rgba(27,42,58,.5)">Age ${c.age}</p></div></div>${badge("Linked",c.color)}</div>`).join("")}
+        <button class="btn btn-g">+ Add a child</button></div></div>
+    <div class="card p-5 lg:col-span-2"><h2 class="font-display text-lg font-semibold mb-2">Backend status</h2>
+      <p class="text-sm" style="color:rgba(27,42,58,.6)">${badge("Demo mode","#E8A53D")} Running on built-in sample data. The full Next.js + Supabase build replaces this with real accounts and a live database.</p></div>
+    <div class="card p-5 lg:col-span-2"><h2 class="font-display text-lg font-semibold mb-2">Account</h2><button class="btn btn-o" onclick="logout()">Sign out</button></div>
+  </div>`;
+}
+
+/* ============================================================ */
+function render(){
+  const app=document.getElementById("app");
+  if(!state.authed){app.innerHTML = state.view==="login"?authScreen():landing();return;}
+  let content;
+  switch(state.view){
+    case"assistant":content=pageAssistant();break;
+    case"calendar":content=pageCalendar();break;
+    case"vault":content=pageVault();break;
+    case"records":content=pageRecords();break;
+    case"marketplace":content=pageMarketplace();break;
+    case"settings":content=pageSettings();break;
+    default:content=pageDashboard();
+  }
+  app.innerHTML=shell(content);
+}
+render();
+</script>
+</body>
+</html>
